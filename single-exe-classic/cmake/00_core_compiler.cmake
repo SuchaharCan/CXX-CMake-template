@@ -1,35 +1,19 @@
 # =============================================================================
-# 00_core_compiler.cmake — 编译器 / 工具链发现（clang++ / g++）
+# 00_core_compiler.cmake — 编译器 / 工具链发现（Apple/Linux + LLVM/Clang + libc++）
 # 分层: core（必选，必须在 project() 之前 include）
 # 独立: 是 — 不依赖任何其他模板模块，仅用 CMake 内置命令
 # 下游: 00_core_deps.cmake（消费 CXX_LLVM_* / CXX_USING_*）
 #       00_core_lint.cmake（消费 CXX_LLVM_BIN 定位 clang-tidy/format）
 #       10_core_setup.cmake（编排 cxx_sanitize_linker_flags / cxx_apply_llvm_runtime）
 # 功能:
-#   - 发现 Homebrew / LLVM / GCC，写入 CMAKE_CXX_COMPILER / CMAKE_C_COMPILER
+#   - 仅允许 Apple(macOS) / Linux 平台，工具链固定 LLVM/Clang + libc++
+#   - 发现 Homebrew LLVM，写入 CMAKE_CXX_COMPILER / CMAKE_C_COMPILER
+#   - 禁绝 Apple clang 与 GCC/g++（cxx_enforce_homebrew_clang 在 project() 后校验）
 #   - brew 升级后 Cellar 旧路径失效 → opt 软链自愈（clang-scan-deps/llvm-ar/ranlib）
-#   - Clang→libc++ / GCC→libstdc++ 的初始 flags 与 rpath
 #   - Apple SDK sysroot、AR/RANLIB、链接 flags 去重
-# 用法: cmake .. -DCXX_PREFERRED_COMPILER=g++
 # =============================================================================
 
 include_guard(GLOBAL)
-
-# ---- 用户可选：auto | clang++ | g++（auto 按平台选择）----
-set(CXX_PREFERRED_COMPILER "auto" CACHE STRING
-    "C++ compiler: auto | clang++ | g++")
-set_property(CACHE CXX_PREFERRED_COMPILER PROPERTY STRINGS auto clang++ g++)
-string(TOLOWER "${CXX_PREFERRED_COMPILER}" _cxx_pref)
-if(_cxx_pref STREQUAL "gcc" OR _cxx_pref STREQUAL "g++")
-  set(CXX_PREFERRED_COMPILER "g++" CACHE STRING "" FORCE)
-elseif(_cxx_pref STREQUAL "clang" OR _cxx_pref STREQUAL "clang++")
-  set(CXX_PREFERRED_COMPILER "clang++" CACHE STRING "" FORCE)
-elseif(_cxx_pref STREQUAL "auto")
-  set(CXX_PREFERRED_COMPILER "auto" CACHE STRING "" FORCE)
-else()
-  message(FATAL_ERROR
-    "CXX_PREFERRED_COMPILER must be auto, clang++ or g++ (got '${CXX_PREFERRED_COMPILER}')")
-endif()
 
 # -----------------------------------------------------------------------------
 # _cxx_detect_homebrew_prefix(out_var)
@@ -103,61 +87,18 @@ function(_cxx_detect_llvm_root out_var)
   set(${out_var} "" PARENT_SCOPE)
 endfunction()
 
-# -----------------------------------------------------------------------------
-# _cxx_detect_gcc_root(out_var out_gxx)
-# 作用：探测 Homebrew gcc 根目录与具体 g++-N 可执行文件。
-# -----------------------------------------------------------------------------
-function(_cxx_detect_gcc_root out_var out_gxx)
-  set(_root "")
-  set(_gxx "")
-  if(CXX_HOMEBREW_PREFIX)
-    find_program(_brew brew PATHS "${CXX_HOMEBREW_PREFIX}/bin" NO_DEFAULT_PATH)
-  else()
-    find_program(_brew brew)
-  endif()
-  if(_brew)
-    execute_process(COMMAND "${_brew}" --prefix gcc
-      OUTPUT_VARIABLE _gcc OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    if(_gcc AND EXISTS "${_gcc}/bin")
-      set(_root "${_gcc}")
-    endif()
-  endif()
-  if(NOT _root AND CXX_HOMEBREW_PREFIX AND EXISTS "${CXX_HOMEBREW_PREFIX}/opt/gcc/bin")
-    set(_root "${CXX_HOMEBREW_PREFIX}/opt/gcc")
-  endif()
-  if(_root)
-    file(GLOB _gxx_cands "${_root}/bin/g++-*")
-    list(SORT _gxx_cands ORDER DESCENDING)
-    foreach(_c IN LISTS _gxx_cands)
-      if(_c MATCHES "g\\+\\+-[0-9]+$")
-        set(_gxx "${_c}")
-        break()
-      endif()
-    endforeach()
-    if(NOT _gxx AND EXISTS "${_root}/bin/g++")
-      set(_gxx "${_root}/bin/g++")
-    endif()
-  endif()
-  if(NOT _gxx)
-    find_program(_gxx_path NAMES g++-16 g++-15 g++-14 g++-13 g++)
-    if(_gxx_path)
-      set(_gxx "${_gxx_path}")
-      get_filename_component(_bin "${_gxx}" DIRECTORY)
-      get_filename_component(_root "${_bin}" DIRECTORY)
-    endif()
-  endif()
-  set(${out_var} "${_root}" PARENT_SCOPE)
-  set(${out_gxx} "${_gxx}" PARENT_SCOPE)
-endfunction()
-
 _cxx_detect_homebrew_prefix(CXX_HOMEBREW_PREFIX)
 set(CXX_HOMEBREW_PREFIX "${CXX_HOMEBREW_PREFIX}" CACHE PATH "Detected Homebrew prefix" FORCE)
 
+# ---- 平台门禁：仅 Apple(macOS) / Linux ----
+if(NOT CMAKE_HOST_SYSTEM_NAME MATCHES "^(Darwin|Linux)$")
+  message(FATAL_ERROR
+    "Unsupported platform '${CMAKE_HOST_SYSTEM_NAME}': only Apple (macOS) and "
+    "Linux are supported. Toolchain: LLVM/Clang + libc++.")
+endif()
+
 _cxx_detect_llvm_root(CXX_LLVM_ROOT)
-_cxx_detect_gcc_root(CXX_GCC_ROOT CXX_GXX_PROGRAM)
 set(CXX_LLVM_ROOT "${CXX_LLVM_ROOT}" CACHE PATH "Detected LLVM root" FORCE)
-set(CXX_GCC_ROOT "${CXX_GCC_ROOT}" CACHE PATH "Detected Homebrew GCC root" FORCE)
-set(CXX_GXX_PROGRAM "${CXX_GXX_PROGRAM}" CACHE FILEPATH "Detected g++ program" FORCE)
 
 if(CXX_LLVM_ROOT)
   set(_cxx_clangxx "${CXX_LLVM_ROOT}/bin/clang++")
@@ -215,132 +156,55 @@ if(CXX_LLVM_BIN)
   endforeach()
 endif()
 
-# ---- 平台默认 + 回退策略 ----
-# macOS: clang++ + libc++（默认）→ g++ + libstdc++（备选）
-# Linux:  g++ + libstdc++（默认）→ clang++ + libstdc++/libc++（备选）
+# ---- 工具链策略：Apple/Linux 一律 LLVM/Clang + libc++（无 GCC 回退）----
 set(CXX_REQUIRE_STD_MODULE OFF CACHE INTERNAL "modules require libc++ std module")
-if(CXX_PREFERRED_COMPILER STREQUAL "auto")
-  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-    set(CXX_PREFERRED_COMPILER "clang++" CACHE STRING "" FORCE)
-  else()
-    set(CXX_PREFERRED_COMPILER "g++" CACHE STRING "" FORCE)
-  endif()
-endif()
 find_program(_CXX_CLANG_PROGRAM NAMES clang++)
 set(_cxx_clang_available FALSE)
 if(_CXX_CLANG_PROGRAM OR EXISTS "${_cxx_clangxx}")
   set(_cxx_clang_available TRUE)
 endif()
-if(CXX_PREFERRED_COMPILER STREQUAL "g++" AND NOT CXX_GXX_PROGRAM)
-  if(_cxx_clang_available)
-    message(STATUS "g++ not found — fallback to clang++")
-    set(CXX_PREFERRED_COMPILER "clang++" CACHE STRING "" FORCE)
-  else()
-    message(FATAL_ERROR "No g++ or clang++ found (brew install gcc llvm)")
-  endif()
-elseif(CXX_PREFERRED_COMPILER STREQUAL "clang++" AND NOT _cxx_clang_available)
-  if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin")
-    message(FATAL_ERROR
-      "clang++ is required on macOS. g++ + libstdc++ needs a matching "
-      "libstdc++ dependency build and is not enabled by default.")
-  elseif(CXX_GXX_PROGRAM)
-    message(STATUS "clang++ not found — fallback to g++")
-    set(CXX_PREFERRED_COMPILER "g++" CACHE STRING "" FORCE)
-  else()
-    message(FATAL_ERROR "No clang++ or g++ found (brew install llvm gcc)")
-  endif()
+if(NOT _cxx_clang_available)
+  message(FATAL_ERROR
+    "Homebrew LLVM clang++ is required (Apple clang and GCC are not allowed). "
+    "Install it with: brew install llvm")
 endif()
 
-# 标准库策略：auto 按平台；GCC 只能用 libstdc++；modules 只能用 clang+libc++
-set(CXX_STDLIB "auto" CACHE STRING "C++ standard library: auto | libc++ | libstdc++")
-set_property(CACHE CXX_STDLIB PROPERTY STRINGS auto libc++ libstdc++)
-string(TOLOWER "${CXX_STDLIB}" _cxx_stdlib)
-if(_cxx_stdlib STREQUAL "auto")
-  if(CXX_PREFERRED_COMPILER STREQUAL "g++")
-    set(CXX_STDLIB "libstdc++" CACHE STRING "" FORCE)
-  elseif(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" OR CXX_REQUIRE_STD_MODULE)
-    set(CXX_STDLIB "libc++" CACHE STRING "" FORCE)
-  else()
-    set(CXX_STDLIB "libstdc++" CACHE STRING "" FORCE)
-  endif()
-endif()
-if(CXX_PREFERRED_COMPILER STREQUAL "g++" AND CXX_STDLIB STREQUAL "libc++")
-  message(FATAL_ERROR
-    "GCC does not support -stdlib=libc++ in this template. "
-    "Use -DCXX_PREFERRED_COMPILER=clang++ with libc++, or g++ with libstdc++.")
-endif()
-if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND
-   CXX_PREFERRED_COMPILER STREQUAL "clang++" AND CXX_STDLIB STREQUAL "libstdc++")
-  message(FATAL_ERROR
-    "Apple clang with libstdc++ is not supported here. "
-    "Use clang++ + libc++ or g++ + libstdc++.")
-endif()
-
-# ---- 按 CXX_PREFERRED_COMPILER 注入编译器（可被 -DCMAKE_CXX_COMPILER= 覆盖）----
+# ---- 注入 Homebrew LLVM 编译器（Clang + libc++ 为唯一工具链）----
 # 仅在与当前 CACHE 不一致时 FORCE，避免每次 cmake .. 都改写编译器导致无谓重检
-set(CXX_USING_CLANG OFF)
-set(CXX_USING_GCC OFF)
-
-if(CMAKE_CXX_COMPILER AND NOT CMAKE_CXX_COMPILER STREQUAL "clang++"
-   AND NOT CMAKE_CXX_COMPILER STREQUAL "g++"
-   AND NOT CMAKE_CXX_COMPILER MATCHES ".*/clang\\+\\+$"
-   AND NOT CMAKE_CXX_COMPILER MATCHES ".*/g\\+\\+(-[0-9]+)?$")
-  # 用户已给绝对路径，尊重之
-  if(CMAKE_CXX_COMPILER MATCHES "g\\+\\+")
-    set(CXX_USING_GCC ON)
+set(_want_cxx "${_cxx_clangxx}")
+if(NOT EXISTS "${_want_cxx}")
+  set(_want_cxx "clang++")
+endif()
+if(CMAKE_CXX_COMPILER AND NOT CMAKE_CXX_COMPILER STREQUAL "${_want_cxx}"
+   AND NOT CMAKE_CXX_COMPILER STREQUAL "clang++")
+  # 显式指定了非 Homebrew LLVM 的编译器（如 Apple clang / g++）→ 直接拒绝
+  message(FATAL_ERROR
+    "CMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER} is not allowed. Only Homebrew "
+    "LLVM clang++ (${_want_cxx}) is supported — Apple clang and GCC/g++ are forbidden.")
+endif()
+if(NOT CMAKE_CXX_COMPILER STREQUAL "${_want_cxx}")
+  if(EXISTS "${_cxx_clangxx}")
+    set(CMAKE_CXX_COMPILER "${_cxx_clangxx}" CACHE FILEPATH "C++ compiler" FORCE)
   else()
-    set(CXX_USING_CLANG ON)
+    set(CMAKE_CXX_COMPILER "clang++" CACHE STRING "C++ compiler" FORCE)
   endif()
-elseif(CXX_PREFERRED_COMPILER STREQUAL "g++")
-  if(NOT CXX_GXX_PROGRAM)
-    message(FATAL_ERROR "CXX_PREFERRED_COMPILER=g++ but Homebrew g++ not found (brew install gcc)")
+  if(EXISTS "${_cxx_clang}")
+    set(CMAKE_C_COMPILER "${_cxx_clang}" CACHE FILEPATH "C compiler" FORCE)
+  else()
+    set(CMAKE_C_COMPILER "clang" CACHE STRING "C compiler" FORCE)
   endif()
-  if(NOT CMAKE_CXX_COMPILER STREQUAL "${CXX_GXX_PROGRAM}")
-    set(CMAKE_CXX_COMPILER "${CXX_GXX_PROGRAM}" CACHE FILEPATH "C++ compiler" FORCE)
-    string(REPLACE "g++" "gcc" _cxx_gcc_c "${CXX_GXX_PROGRAM}")
-    if(EXISTS "${_cxx_gcc_c}")
-      set(CMAKE_C_COMPILER "${_cxx_gcc_c}" CACHE FILEPATH "C compiler" FORCE)
-    endif()
-  endif()
-  set(CXX_USING_GCC ON)
-else()
-  set(_want_cxx "${_cxx_clangxx}")
-  if(NOT EXISTS "${_want_cxx}")
-    set(_want_cxx "clang++")
-  endif()
-  if(NOT CMAKE_CXX_COMPILER STREQUAL "${_want_cxx}")
-    if(EXISTS "${_cxx_clangxx}")
-      set(CMAKE_CXX_COMPILER "${_cxx_clangxx}" CACHE FILEPATH "C++ compiler" FORCE)
-    else()
-      set(CMAKE_CXX_COMPILER "clang++" CACHE STRING "C++ compiler" FORCE)
-    endif()
-    if(EXISTS "${_cxx_clang}")
-      set(CMAKE_C_COMPILER "${_cxx_clang}" CACHE FILEPATH "C compiler" FORCE)
-    else()
-      set(CMAKE_C_COMPILER "clang" CACHE STRING "C compiler" FORCE)
-    endif()
-  endif()
-  set(CXX_USING_CLANG ON)
 endif()
 
-set(CXX_USING_CLANG "${CXX_USING_CLANG}" CACHE BOOL "Active toolchain is Clang" FORCE)
-set(CXX_USING_GCC "${CXX_USING_GCC}" CACHE BOOL "Active toolchain is GCC" FORCE)
+set(CXX_USING_CLANG ON CACHE BOOL "Active toolchain is Clang" FORCE)
 
-# 标准库初始 flags：CXX_STDLIB=libc++（仅 clang++）时显式 -stdlib=libc++；
-# CXX_STDLIB=libstdc++ 时使用编译器默认（Linux clang/GCC；macOS g++）。
-set(CXX_USING_LIBCXX OFF CACHE BOOL "Using libc++" FORCE)
-if(CXX_PREFERRED_COMPILER STREQUAL "clang++" AND CXX_STDLIB STREQUAL "libc++")
-  set(CXX_USING_LIBCXX ON CACHE BOOL "Using libc++" FORCE)
-  set(CMAKE_CXX_FLAGS_INIT "-stdlib=libc++")
-  if(CXX_LIBCXX_LIBDIR AND CXX_UNWIND_LIBDIR)
-    set(CMAKE_EXE_LINKER_FLAGS_INIT
-        "-stdlib=libc++ -L${CXX_LIBCXX_LIBDIR} -L${CXX_UNWIND_LIBDIR}")
-  else()
-    set(CMAKE_EXE_LINKER_FLAGS_INIT "-stdlib=libc++")
-  endif()
+# 标准库固定 libc++（无 libstdc++ 分支）
+set(CXX_USING_LIBCXX ON CACHE BOOL "Using libc++" FORCE)
+set(CMAKE_CXX_FLAGS_INIT "-stdlib=libc++")
+if(CXX_LIBCXX_LIBDIR AND CXX_UNWIND_LIBDIR)
+  set(CMAKE_EXE_LINKER_FLAGS_INIT
+      "-stdlib=libc++ -L${CXX_LIBCXX_LIBDIR} -L${CXX_UNWIND_LIBDIR}")
 else()
-  set(CMAKE_CXX_FLAGS_INIT "")
-  set(CMAKE_EXE_LINKER_FLAGS_INIT "")
+  set(CMAKE_EXE_LINKER_FLAGS_INIT "-stdlib=libc++")
 endif()
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${CMAKE_EXE_LINKER_FLAGS_INIT}")
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -432,7 +296,7 @@ endif()
 # -----------------------------------------------------------------------------
 # cxx_apply_llvm_runtime(target)
 # 作用：按 CXX_USING_CLANG/GCC 为 target 注入标准库与链接搜索路径。
-#       历史命名保留；Clang→libc++，GCC→libstdc++ 相关 -L。
+#       历史命名保留；Clang→libc++ 相关 -L。
 # -----------------------------------------------------------------------------
 function(cxx_apply_llvm_runtime target)
   if(NOT TARGET ${target})
@@ -450,9 +314,31 @@ function(cxx_apply_llvm_runtime target)
     if(CXX_LLVM_LIB AND NOT CMAKE_BUILD_WITH_INSTALL_RPATH)
       target_link_options(${target} PRIVATE "LINKER:-rpath,${CXX_LLVM_LIB}")
     endif()
-  elseif(CXX_USING_GCC AND CXX_GCC_ROOT)
-    if(EXISTS "${CXX_GCC_ROOT}/lib/gcc")
-      target_link_directories(${target} PRIVATE "${CXX_GCC_ROOT}/lib")
+  endif()
+endfunction()
+
+# -----------------------------------------------------------------------------
+# cxx_enforce_homebrew_clang()
+# 作用：project() 之后校验工具链——必须 LLVM/Clang（ID=Clang），
+#       禁绝 Apple clang，且编译器必须来自检测到的 Homebrew LLVM 根目录。
+# 调用点: 10_core_setup.cmake 的 cxx_setup_bootstrap()。
+# -----------------------------------------------------------------------------
+function(cxx_enforce_homebrew_clang)
+  if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    message(FATAL_ERROR
+      "Toolchain must be LLVM/Clang (got '${CMAKE_CXX_COMPILER_ID}'). "
+      "GCC/g++ and Apple clang are not allowed.")
+  endif()
+  if(CXX_LLVM_ROOT)
+    get_filename_component(_real_comp "${CMAKE_CXX_COMPILER}" REALPATH)
+    get_filename_component(_real_root "${CXX_LLVM_ROOT}" REALPATH)
+    string(FIND "${_real_comp}" "${_real_root}/" _pos)
+    if(NOT _pos EQUAL 0)
+      message(FATAL_ERROR
+        "Compiler '${CMAKE_CXX_COMPILER}' is not the detected Homebrew LLVM "
+        "clang++ (${CXX_LLVM_ROOT}). Apple clang is forbidden — install llvm: "
+        "brew install llvm")
     endif()
   endif()
+  message(STATUS "Toolchain OK: ${CMAKE_CXX_COMPILER} (Clang ${CMAKE_CXX_COMPILER_VERSION}, libc++)")
 endfunction()

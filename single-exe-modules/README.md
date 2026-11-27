@@ -81,21 +81,18 @@ just configure -DCXX_SHOW_CMAKE_VARIABLES=OFF
 
 ## 3. 依赖与版本门禁
 
-必选：`cmake ≥4.5.0`、`ninja`、`clang++ 23.1`（`import std` 需 Clang ≥18.1.2，模板锁定 23.1）、`just`、`spdlog`、`grc`；推荐 `bqlog`。
+必选：`cmake ≥4.5.0`、`ninja`、Homebrew LLVM `clang++ 23.1`（`import std` 需 Clang ≥18.1.2，
+模板锁定 23.1；Apple clang 与 GCC 一律禁用）、`just`、`spdlog`、`grc`、`doxygen`、`graphviz`；
+推荐 `bqlog`。doxygen + graphviz 是依赖检测阶段的必选项（排在 bqlog 之后），缺失即配置失败。
 
 bqlog 官方安装方式：`brew install bqlog`（macOS 与 Linux Homebrew 均可；
 Linuxbrew 前缀通常为 `/home/linuxbrew/.linuxbrew`）。非标准安装可用
 `-DCXX_BQLOG_ROOT=/path/to/bqlog` 或环境变量 `BQLOG_ROOT` 指定。
 
-标准库策略：模块依赖 libc++（`import std` 由 CMake 4.5 + Ninja 原生处理）。
-Linux 上请用 `ci/install-libcxx-deps.sh` 构建配套的
-spdlog/fmt/gtest/benchmark，并设置 `CXX_LIBCXX_DEPS_PREFIX` 指向安装前缀；
-macOS 使用 Homebrew 的 libc++ 版本依赖即可。
-
-工具链策略：模块模板固定 `clang++ + libc++`（Linux 的 GCC 13 不提供本模板
-使用的 libc++ std 模块）；快捷命令 `just build-clang`、`just local-ci`。
-Linux 本地复现：`CI_LOCAL_BUILD_DEPS=1 just local-ci`。
-可选：`googletest`（`-DCXX_ENABLE_GTEST=ON`）、`ccache`、`google-benchmark`、`doxygen`、`clang-doc`。
+标准库策略：模块固定 `libc++`（`import std` 由 CMake 4.5 + Ninja 原生处理）。
+工具链策略：Apple/Linux 平台一律 Homebrew LLVM `clang++ + libc++`；
+快捷命令 `just build-clang`、`just local-ci`（CI 仅 macOS）。
+可选：`googletest`（`-DCXX_ENABLE_GTEST=ON`）、`ccache`、`google-benchmark`、`clang-doc`。
 
 ## 4. 质量门禁
 

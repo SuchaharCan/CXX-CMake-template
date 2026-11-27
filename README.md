@@ -50,8 +50,8 @@ URL 兼容契约固定如下，不能被 clang-doc 接入破坏：
 镜像定义位于 [`container/Dockerfile`](container/Dockerfile)，面向 Apple Silicon
 （`linux/arm64`），镜像包含：
 
-- Ubuntu 24.04 + Ubuntu Toolchain PPA 当前可用的 GCC 16（`gcc` / `g++`）
-- apt.llvm.org 的 LLVM/Clang 23.1、libc++、LLD、LLDB 与常用分析工具
+- Ubuntu 24.04 + apt.llvm.org 的 LLVM/Clang 23.1、libc++、LLD、LLDB 与常用分析工具
+  （工具链约束：Linux 同样只用 clang++ + libc++；GCC/g++ 已移除）
 - CMake 4.5.0、Ninja、just、ccache、grc、Doxygen
 - 与 libc++ ABI 匹配的 spdlog/fmt/GTest/Benchmark，供模块模板直接使用
 
@@ -244,11 +244,11 @@ container system stop
 ### 6. 在容器内编译模板
 
 ```bash
-# 查看实际工具链版本
+# 查看实际工具链版本（无 GCC）
 container exec cmake-template-dev bash -lc \
-  'gcc --version; g++ --version; clang++ --version; cmake --version; just --version'
+  'clang++ --version; cmake --version; just --version'
 
-# classic：Linux 默认 g++ + libstdc++
+# classic：Homebrew/apt LLVM clang++ + libc++
 container exec cmake-template-dev bash -lc \
   'cd /workspace/single-exe-classic && just build'
 
@@ -258,7 +258,7 @@ container exec cmake-template-dev bash -lc \
 ```
 
 停止或重建容器不会丢失 `PROJECT_ROOT` 中的源码和构建目录。修改
-`container/Dockerfile` 或 `ci/install-deps-ubuntu.sh` 后，需要重新构建并归档镜像，
+`container/Dockerfile` 后，需要重新构建并归档镜像，
 然后重建开发容器：
 
 ```bash
@@ -325,7 +325,7 @@ plutil -p "$HOME/Library/Application Support/com.apple.container/apiserver/apise
 - `ci/select-changed-templates.sh` — 将 Git 变更映射到模板目录；共享 CI 变更回退全量
 - `ci/run-template-matrix.sh` — 对选中的模板执行 just 命令并汇总结果
 - `ci/cleanup-job-workspace.sh` — Job 结束前清理工作树中的 build、日志与依赖产物
-- `ci/install-deps-ubuntu.sh` / `ci/install-deps-macos.sh` — 两平台依赖安装
+- `ci/install-deps-macos.sh` — macOS 依赖安装（Linux CI 配置已移除）
 - 启用步骤、macOS 27 自建 runner 与本地验证见 [`ci/README.md`](ci/README.md)
 
 本地验证：
@@ -340,7 +340,7 @@ CI_JUST_RECIPES="build test" bash ci/run-template-matrix.sh
 # 在模板目录内
 cd single-exe-classic
 just local-ci
-just build            # auto：macOS = clang++ + libc++
+just build            # Homebrew clang++ + libc++（唯一工具链）
 
 cd ../single-exe-modules
 just local-ci
@@ -348,14 +348,30 @@ just build
 just build-clang      # 显式 clang++ + libc++
 ```
 
-| 平台 / 模板   | 默认             | 备选                                     | 说明                                         |
-| ------------- | ---------------- | ---------------------------------------- | -------------------------------------------- |
-| macOS classic | clang++ + libc++ | g++ + libstdc++（需自建 libstdc++ 依赖） | Homebrew 依赖都是 libc++ ABI                 |
-| Linux classic | g++ + libstdc++  | clang++ + libc++（CI 构建配套依赖）      | 与 apt 依赖一致                              |
-| Linux modules | clang++ + libc++ | 无（必须）                               | `import std` 由 CMake 4.5 原生处理（libc++） |
+| 平台 / 模板   | 工具链                     | 说明                                         |
+| ------------- | -------------------------- | -------------------------------------------- |
+| macOS（全部） | Homebrew clang++ + libc++  | CI 唯一平台；GCC/g++ 与 Apple clang 一律禁用 |
+| Linux（全部） | LLVM clang++ + libc++      | 仅本地构建支持，无 CI 配置                   |
 
 
 > 变更历史： 
+
+* 2026-11-27  
+    > 工具链收敛：三个模板统一 Apple/Linux + Homebrew LLVM clang + libc++。
+    GCC/g++、libstdc++ 与 Apple clang 相关逻辑从 CMake 与 CI 中全部移除
+    （配置阶段直接 FATAL 拒绝）；CMake Presets 移除 gcc 预设，CI 移除 Linux
+    Job 及 ubuntu/libcxx 安装脚本。clangd LSP 默认启用
+    （`CXX_SYMLINK_COMPILE_COMMANDS` 默认 ON，源根生成 compile_commands.json 软链）。
+    doxygen 与 graphviz(dot) 成为依赖检测阶段必选项（排在 bqlog 之后），
+    Doxygen 开启调用图/继承图（DOT_PATH/CALL_GRAPH/CALLER_GRAPH）。
+    classic 的 ClangBuildAnalyzer 与 IWYU 内置到基础构建（build），不设独立 just
+    子命令：主构建保持 ccache 可缓存（ccache 会把 -ftime-trace 判为不可缓存），
+    ClangBuildAnalyzer 改为对独立 build/analyzer 影子构建增量采集并打印前 18 行
+    归因报告；构建末尾由 iwyu_summary.sh 打印启用/排除头文件摘要。三个模板
+    的 ccache 输出统一为简洁统计（命中率 + 缓存体积 + 估算节省构建秒数，算法为
+    命中数 × .ninja_log 平均单 TU 编译时长）。static-modules 新增 graphviz 模块依赖
+    流程图（docs/graphviz/architecture.dot），just graph / just docs 渲染 SVG/PNG，
+    Doxygen 的调用图仍由 dot 驱动。
 
 * 2026-11-15  
     > std 模块机制：移除了手工定位/复制 std.cppm 的 cxx_enable_std_module 与 cxx_std_module 目标，改为 CMake 4.5 原生 import std——CMP0155 NEW 下 target_compile_features(cxx_std_20+) 自动启用 CXX_SCAN_FOR_MODULES，

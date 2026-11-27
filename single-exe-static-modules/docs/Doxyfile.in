@@ -22,6 +22,7 @@ XML_OUTPUT             = xml
 QUIET                  = YES
 WARN_IF_UNDOCUMENTED   = NO
 HAVE_DOT               = YES
+DOT_PATH               = "@DOXYGEN_DOT_PATH@"
 DOT_IMAGE_FORMAT       = svg
 DOT_NUM_THREADS        = 8
 DOT_CLEANUP            = NO

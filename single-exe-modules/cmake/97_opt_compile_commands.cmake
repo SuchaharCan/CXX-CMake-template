@@ -8,7 +8,7 @@
 
 include_guard(GLOBAL)
 
-option(CXX_SYMLINK_COMPILE_COMMANDS "Symlink build/compile_commands.json to source root" OFF)
+option(CXX_SYMLINK_COMPILE_COMMANDS "Symlink build/compile_commands.json to source root (clangd LSP)" ON)
 
 # -----------------------------------------------------------------------------
 # cxx_symlink_compile_commands() — 源码根建符号链接（Unix）

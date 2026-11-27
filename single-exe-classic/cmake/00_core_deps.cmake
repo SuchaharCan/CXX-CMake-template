@@ -8,7 +8,8 @@
 # 下游: 10_core_setup.cmake（调用 cxx_deps_detect / cxx_link_spdlog / cxx_link_bqlog）
 #       根 CMakeLists / 90_opt_*.cmake（消费 CXX_*_FOUND 等结果）
 # 功能:
-#   - 检测 cmake / ninja / llvm(clang) / gcc / spdlog / fmt / bqlog，校验最小版本
+#   - 检测 cmake / ninja / llvm(clang) / spdlog / fmt / bqlog，校验最小版本
+#   - 必选文档工具链: doxygen + graphviz(dot)，排在 bqlog 之后
 #   - spdlog 为运行日志必备（缺失 FATAL）；fmt 随 spdlog 使用
 #   - bqlog 三模式接入: header（默认，BQ_LATE_BINDING 免链接）/ library / module
 #   - spdlog 记录常规运行日志；bqlog 记录程序 I/O 与崩溃信息（职责分离见 README）
@@ -21,11 +22,11 @@ include_guard(GLOBAL)
 set(CXX_MIN_CMAKE "4.5.0" CACHE STRING "Minimum CMake version")
 set(CXX_MIN_NINJA "1.11" CACHE STRING "Minimum Ninja version")
 set(CXX_MIN_LLVM "18" CACHE STRING "Minimum LLVM/clang major version")
-set(CXX_MIN_GCC "14" CACHE STRING "Minimum GCC major version")
 set(CXX_MIN_SPDLOG "1.12" CACHE STRING "Minimum spdlog version")
 set(CXX_MIN_FMT "10" CACHE STRING "Minimum fmt version")
 set(CXX_MIN_BQLOG "2.7" CACHE STRING "Minimum bqlog version")
 set(CXX_MIN_JUST "1.20" CACHE STRING "Minimum just (justfile) version")
+set(CXX_MIN_DOXYGEN "1.9" CACHE STRING "Minimum Doxygen version")
 
 # bqlog 接入模式: header | library | module（默认 header：头文件 + 免链接 late binding）
 set(CXX_BQLOG_MODE "header" CACHE STRING "bqlog integration: header|library|module")
@@ -121,16 +122,6 @@ function(cxx_deps_detect)
     endif()
   endif()
 
-  # gcc（当前工具链为 gcc 时）
-  if(CXX_USING_GCC)
-    cxx_version_at_least("${CMAKE_CXX_COMPILER_VERSION}" "${CXX_MIN_GCC}" _ok)
-    if(_ok)
-      cxx_msg(grass "g++ ${CMAKE_CXX_COMPILER_VERSION} ≥ ${CXX_MIN_GCC}")
-    else()
-      cxx_msg(error "g++ ${CMAKE_CXX_COMPILER_VERSION} < ${CXX_MIN_GCC} — brew upgrade gcc")
-    endif()
-  endif()
-
   # spdlog（必备：运行日志）
   find_package(spdlog CONFIG QUIET)
   if(spdlog_FOUND)
@@ -163,6 +154,46 @@ function(cxx_deps_detect)
   else()
     cxx_msg(warning "bqlog not found — brew install bqlog（本机 I/O/崩溃日志将不可用）")
   endif()
+
+  # doxygen + graphviz(dot)（必选：API 文档生成）
+  # 排在 bqlog 之后：文档工具链依赖检测属于「依赖检测」阶段的最后一个区块。
+  find_package(Doxygen QUIET)
+  if(NOT DOXYGEN_FOUND)
+    cxx_msg(error "doxygen not found — brew install doxygen")
+    message(FATAL_ERROR "doxygen is required (brew install doxygen)")
+  endif()
+  cxx_version_at_least("${DOXYGEN_VERSION}" "${CXX_MIN_DOXYGEN}" _doxy_ok)
+  if(_doxy_ok)
+    set(CXX_DOXYGEN_FOUND ON CACHE INTERNAL "doxygen discovered" FORCE)
+    set(CXX_DOXYGEN_VERSION "${DOXYGEN_VERSION}" CACHE INTERNAL "doxygen version" FORCE)
+    cxx_msg(grass "doxygen ${DOXYGEN_VERSION} ≥ ${CXX_MIN_DOXYGEN}")
+  else()
+    cxx_msg(error "doxygen ${DOXYGEN_VERSION} < ${CXX_MIN_DOXYGEN} — brew upgrade doxygen")
+    message(FATAL_ERROR "doxygen ${DOXYGEN_VERSION} is too old (need ≥ ${CXX_MIN_DOXYGEN})")
+  endif()
+
+  # graphviz 的 dot 是 Doxygen 图（调用图/继承图）的必要组件
+  if(NOT DOXYGEN_DOT_FOUND)
+    cxx_msg(error "graphviz dot not found — brew install graphviz")
+    message(FATAL_ERROR "graphviz/dot is required (brew install graphviz)")
+  endif()
+  set(CXX_GRAPHVIZ_FOUND ON CACHE INTERNAL "graphviz discovered" FORCE)
+  # DOXYGEN_DOT_PATH 可能是目录；统一解析出 dot 可执行文件并读取版本
+  find_program(CXX_DOT_PROGRAM NAMES dot
+    HINTS "${DOXYGEN_DOT_PATH}" "${DOXYGEN_DOT_PATH}/bin" NO_DEFAULT_PATH)
+  if(NOT CXX_DOT_PROGRAM)
+    find_program(CXX_DOT_PROGRAM NAMES dot)
+  endif()
+  set(CXX_DOT_PATH "${CXX_DOT_PROGRAM}" CACHE FILEPATH "graphviz dot binary" FORCE)
+  if(CXX_DOT_PROGRAM)
+    execute_process(COMMAND "${CXX_DOT_PROGRAM}" -V
+      ERROR_VARIABLE _dot_ver_output OUTPUT_STRIP_TRAILING_WHITESPACE)
+    string(REGEX REPLACE ".*version ([0-9.]+).*" "\\1" _dot_ver "${_dot_ver_output}")
+    if(_dot_ver AND NOT _dot_ver STREQUAL "${_dot_ver_output}")
+      set(CXX_DOT_VERSION "${_dot_ver}" CACHE INTERNAL "graphviz dot version" FORCE)
+    endif()
+  endif()
+  cxx_msg(grass "graphviz dot ${CXX_DOT_VERSION} (${CXX_DOT_PATH})")
 endfunction()
 
 # -----------------------------------------------------------------------------
@@ -423,7 +454,6 @@ function(cxx_deps_report)
     OUTPUT_VARIABLE _ver OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
   string(REGEX REPLACE "\n.*" "" _ver_one "${_ver}")
 
-  cxx_msg(blue "CXX_PREFERRED_COMPILER=${CXX_PREFERRED_COMPILER}")
   if(CXX_JUST_PROGRAM)
     cxx_msg(blue "just: ${CXX_JUST_PROGRAM}（justfile 自动化）")
   endif()
@@ -434,9 +464,6 @@ function(cxx_deps_report)
   endif()
   if(CXX_LLVM_ROOT)
     cxx_msg(blue "LLVM (clang++): ${CXX_LLVM_ROOT}")
-  endif()
-  if(CXX_GXX_PROGRAM)
-    cxx_msg(blue "GCC (g++): ${CXX_GXX_PROGRAM}")
   endif()
   if(CXX_SPDLOG_FOUND)
     cxx_msg(blue "spdlog: found")
@@ -452,5 +479,15 @@ function(cxx_deps_report)
     cxx_msg(blue "bqlog: ${CXX_BQLOG_VERSION} (${CXX_BQLOG_MODE})")
   else()
     cxx_msg(blue "bqlog: missing")
+  endif()
+  if(CXX_DOXYGEN_FOUND)
+    cxx_msg(blue "doxygen: ${CXX_DOXYGEN_VERSION}")
+  else()
+    cxx_msg(blue "doxygen: missing")
+  endif()
+  if(CXX_GRAPHVIZ_FOUND)
+    cxx_msg(blue "graphviz(dot): ${CXX_DOT_VERSION}")
+  else()
+    cxx_msg(blue "graphviz(dot): missing")
   endif()
 endfunction()

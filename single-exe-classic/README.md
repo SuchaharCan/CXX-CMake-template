@@ -77,15 +77,25 @@ just docs       # clang-doc + Doxygen
 just bench      # 微基准冒烟
 just fuzz       # libFuzzer 冒烟
 just coverage   # llvm-cov 覆盖率
-just iwyu       # IWYU + include-cleaner
 just verbose    # 详细构建（命令逐参数换行）
 ```
 
 `justfile` 的 `jobs := env_var_or_default("JOBS", num_cpus())` 默认使用全部硬件逻辑核心；
 构建和 CTest 都使用该值。需要限流时可执行 `JOBS=6 just build`，`just env` 会打印最终值。
 
-所有会编译的 recipe 都强制启用 ccache，并在末尾输出独立的缓存命中率统计；
-也可随时运行 `just ccache-stats` 查看。`just docs` 在 clang-doc 完成后会以
+基础构建（`just build`）内置三个阶段，所有会编译的 recipe 都走同一套配置：
+
+1. **ClangBuildAnalyzer 构建时间归因**：每次 `just build` 都会对独立的
+   `build/analyzer` 影子构建执行 `--start/--stop` 并打印前 18 行归因报告。
+   影子构建关闭 ccache 并注入 `-ftime-trace`（这两者互斥：ccache 会把
+   `-ftime-trace` 判为不可缓存），因此归因数据始终新鲜，而主构建的 ccache
+   命中率不受影响；
+2. **IWYU 头文件治理**：配置即启用 `CXX_ENABLE_IWYU=ON` + include-cleaner，
+   构建完成后打印启用/排除头文件摘要（哪些头文件实质使用/应添加、哪些应移除）；
+3. **ccache 简洁统计**：只打印命中数、命中率、缓存体积与「估算节省构建秒数」
+   （命中数 × 最近一次 Ninja 构建的平均单 TU 编译时长，取自 `.ninja_log`）。
+
+也可随时运行 `just ccache-stats` 单独查看缓存统计。`just docs` 在 clang-doc 完成后会以
 粗体黄色输出两条可点击链接，分别打开 Doxygen 和 clang-doc 的 `index.html`。
 
 > **目录约定**：`just` 系列命令直接在模板根目录执行（justfile 会自动定位 `build/` 并完成 `cmake ..` + `cmake --build`）。手动执行 cmake 时，先 `cd build` 进入构建目录，再 `cmake .. && cmake --build . -j"$(getconf _NPROCESSORS_ONLN)"`。`just build` 在默认开启 clang-format 时会先自动执行 `clang-format -i` 格式化源码（先精准检测 `src/` 下的 `.cxx/.hxx/.cpp/.hpp`，再做格式自动化），确保 PRE_BUILD 的 dry-run 门禁不会因格式问题失败。
@@ -138,29 +148,22 @@ ctest --output-on-failure             # 需 -DCXX_ENABLE_GTEST=ON
 | -------------------------------------------- | ------------------------------- |
 | `src/` 业务源码                              | 仅 `cmake --build .`            |
 | `CMakeLists.txt` / `cmake/*` / Preset / `-D` | `cmake ..` 后再 build           |
-| 切换 `clang++` ↔ `g++`                       | 建议清空 `build/` 后 `cmake ..` |
+| 换 Homebrew LLVM 版本                        | 建议清空 `build/` 后 `cmake ..` |
 
 ## 3. 依赖
 
-必选：`cmake`、`ninja`、`just`、`llvm`(clang++)、`spdlog`、`grc`；推荐 `bqlog`（缺失不阻断构建，只跳过接入）。
+必选：`cmake`、`ninja`、`just`、`llvm`(clang++)、`spdlog`、`grc`、`doxygen`、`graphviz`；
+推荐 `bqlog`（缺失不阻断构建，只跳过接入）。
 
 bqlog 官方安装方式：`brew install bqlog`（macOS 与 Linux Homebrew 均可；
 Linuxbrew 前缀通常为 `/home/linuxbrew/.linuxbrew`）。非标准安装可用
 `-DCXX_BQLOG_ROOT=/path/to/bqlog` 或环境变量 `BQLOG_ROOT` 指定。
 
-标准库策略：macOS 使用 libc++；Linux 使用系统默认 libstdc++
-（与 apt 的 spdlog/fmt/gtest/benchmark 一致）。需要 libc++ 时用
-`-DCXX_PREFERRED_COMPILER=clang++ -DCXX_STDLIB=libc++`，并准备 libc++ 版本的第三方依赖。
-
-工具链 auto 顺序：
-
-- macOS：`clang++ + libc++`（必须；Homebrew 依赖均为 libc++ ABI）
-- Linux：`g++ + libstdc++`（默认）→ `clang++ + libc++`（备选）
-
-可显式覆盖：`-DCXX_PREFERRED_COMPILER=clang++|g++ -DCXX_STDLIB=libc++|libstdc++`；
-快捷命令：`just build-clang`、`just local-ci`。GCC 只能用 libstdc++；
-macOS 如需 g++ 需另建全套 libstdc++ 依赖，不属于默认模板能力。
-可选：`googletest`（`-DCXX_ENABLE_GTEST=ON`）、`ccache`、`google-benchmark`、`mimalloc/jemalloc`、`doxygen`、`clang-doc`（随 llvm）。
+工具链策略（唯一，无备选）：Apple/Linux 平台一律 **Homebrew LLVM clang++ + libc++**。
+GCC/g++、libstdc++ 与 Apple clang 全部禁用——CMake 配置阶段会直接报错拒绝。
+doxygen + graphviz 为依赖检测阶段的必选项（排在 bqlog 之后），缺失即配置失败。
+快捷命令：`just build`（内置 ClangBuildAnalyzer + IWYU 摘要）、`just local-ci`。
+可选：`googletest`（`-DCXX_ENABLE_GTEST=ON`）、`ccache`、`google-benchmark`、`mimalloc/jemalloc`、`clang-doc`（随 llvm）。
 
 ## 4. 质量门禁
 
@@ -168,6 +171,9 @@ macOS 如需 g++ 需另建全套 libstdc++ 依赖，不属于默认模板能力�
 | ------------------- | ------------ | -------------------------------------- |
 | clang-tidy          | 静态代码问题 | `just check` / `--target tidy-check`   |
 | clang-format        | 排版/风格    | `just check` / `--target syntax-check` |
+| ClangBuildAnalyzer  | 编译时长归因 | 内置 `just build`（`-ftime-trace`）    |
+| IWYU                | 头文件治理   | 内置 `just build`（启用/排除摘要）     |
+| ccache              | 缓存加速     | 内置 `just build` / `just ccache-stats` |
 | GTest               | 业务边界     | `just test` / `ctest`                  |
 | clang-doc + Doxygen | 注释文档     | `just docs` / `--target docs`          |
 

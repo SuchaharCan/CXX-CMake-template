@@ -30,11 +30,9 @@
 
 - `.github/workflows/template-matrix.yml`
   - `detect`：拉取完整历史，按 push/PR 的 base/head 差异选择模板
-  - `linux`：暂时 `if: false` 禁用（恢复时改为判断选中模板非空）
   - `macos`：仅在选中模板非空时运行；`macos-26`（arm64，Homebrew）
-- `ci/install-deps-ubuntu.sh` — Ubuntu 依赖安装（兼容 GitHub runner 的 sudo）
+  - 工具链约束：仅 Homebrew LLVM clang + libc++；Linux CI 配置已移除
 - `ci/install-deps-macos.sh` — macOS 依赖安装/升级（cmake≥4.5.0、clang≥23.1 等）
-- `ci/install-libcxx-deps.sh` — Linux modules 专用的 libc++ 第三方依赖（spdlog/fmt/gtest/benchmark）
 - `ci/run-template-matrix.sh` — 模板矩阵执行器
 - `ci/select-changed-templates.sh` — Git 差异到模板目录的映射器
 - `ci/cleanup-job-workspace.sh` — Actions Job 完成前的安全工作区清理
@@ -88,7 +86,7 @@ git push -u origin master
 
 3. 打开仓库 **Actions** 标签：
    - 若是首次启用，点击 **I understand my workflows, go ahead and enable them**。
-   - 左侧选择 `Template Matrix CI`，可看到模板检测、`Linux` 和 `macOS` Job。
+   - 左侧选择 `Template Matrix CI`，可看到模板检测与 `macOS` Job（Linux Job 已移除）。
    - 左侧选择 `Template API Docs Pages`，可查看或手动重跑 Pages 构建与部署。
 
 4. 触发方式：
@@ -186,22 +184,12 @@ runs-on: [self-hosted, macos-27]
 
 ## 依赖说明
 
-- Ubuntu：cmake≥4.5.0（**Kitware 官方二进制，不使用 Python/pip**）、GCC 16（Ubuntu Toolchain PPA）、clang 23.1 + libc++（apt.llvm.org，含运行库）、ninja、just、grc、ccache、spdlog/fmt/gtest/benchmark、doxygen。
-- **C++ 运行时策略**：
-  - `single-exe-classic` 在 Linux 使用系统 **libstdc++**（与 apt 的 spdlog/fmt/gtest/benchmark 一致）；
-  - `single-exe-modules` 需要 libc++（`import std` 由 CMake 4.5 原生处理），CI 用
-    `ci/install-libcxx-deps.sh` 构建配套的 libc++ 版本依赖；
-  - macOS 两模板都使用 Homebrew libc++ 依赖，无此问题。
-- **编译器 auto 顺序**：
-  - macOS：`clang++ + libc++`（Homebrew 依赖 ABI 固定；g++ 需自建 libstdc++ 依赖）
-  - Linux：`g++ + libstdc++` → `clang++ + libc++`
-  - modules 模板固定 `clang++ + libc++`；GCC 不支持 `-stdlib=libc++`。
-- macOS：Homebrew 安装/升级 cmake≥4.5.0（索引过旧无 4.5.0 bottle 时回退安装 Kitware 官方二进制）、clang≥23.1、ninja、just、grc、ccache、spdlog/fmt/gtest/benchmark、doxygen、graphviz、bqlog。
+- **C++ 运行时策略**：三个模板一律 **Homebrew LLVM clang++ + libc++**（Apple/Linux 平台）；
+  GCC/g++、libstdc++ 与 Apple clang 已从 CMake 与 CI 中完全移除，配置阶段直接拒绝。
+  doxygen + graphviz 是依赖检测阶段的必选项（排在 bqlog 之后），缺失即配置失败。
+- macOS：Homebrew 安装/升级 cmake≥4.5.0（索引过旧无 4.5.0 bottle 时回退安装 Kitware 官方二进制）、clang≥23.1、ninja、just、grc、ccache、spdlog/fmt/gtest/benchmark、doxygen、graphviz、bqlog、include-what-you-use、clang-build-analyzer。
 - `bqlog` 是可选依赖；GitHub macOS Homebrew 若没有该 formula，会 warning 并跳过，不会让流水线失败。
-- BqLog 官方安装方式为 `brew install bqlog`，同时支持 **macOS 与 Linux Homebrew**
-  （Linuxbrew 默认前缀 `/home/linuxbrew/.linuxbrew`）。CI 会：
-  - macOS：本地 brew 索引缺少 `bqlog` 时先 `brew update`，再 `brew install bqlog`；
-  - Linux：若存在 Linuxbrew（`brew` 命令或 `/home/linuxbrew/.linuxbrew/bin/brew`）则同样安装 bqlog；
-  - 两者都不可用时仅 warning，模板自动跳过 bqlog 接入。
+- BqLog 官方安装方式为 `brew install bqlog`。CI（macOS）：
+  本地 brew 索引缺少 `bqlog` 时先 `brew update`，再 `brew install bqlog`；
+  不可用时仅 warning，模板自动跳过 bqlog 接入。
 - 非标准安装路径：`-DCXX_BQLOG_ROOT=/path/to/bqlog` 或环境变量 `BQLOG_ROOT`。
-- `bqlog` 在 Ubuntu 缺失时模板自动 warning 并跳过，不影响构建与测试。

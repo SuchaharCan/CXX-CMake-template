@@ -1,6 +1,10 @@
 {
   "version": 6,
-  "cmakeMinimumRequired": { "major": 4, "minor": 1, "patch": 0 },
+  "cmakeMinimumRequired": {
+    "major": 4,
+    "minor": 1,
+    "patch": 0
+  },
   "configurePresets": [
     {
       "name": "default",
@@ -14,7 +18,8 @@
         "CXX_ENABLE_GTEST": "ON",
         "CXX_ENABLE_CLANG_TIDY": "ON",
         "CXX_ENABLE_CLANG_FORMAT": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_IWYU": "ON",
+        "CXX_ENABLE_INCLUDE_CLEANER": "ON"
       }
     },
     {
@@ -30,7 +35,8 @@
         "CXX_SANITIZER": "address,undefined",
         "CXX_ALLOCATOR": "system",
         "CXX_ENABLE_GTEST": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_IWYU": "ON",
+        "CXX_ENABLE_INCLUDE_CLEANER": "ON"
       }
     },
     {
@@ -43,8 +49,7 @@
         "CXX_ENABLE_SANITIZERS": "ON",
         "CXX_SANITIZER": "thread",
         "CXX_ALLOCATOR": "system",
-        "CXX_ENABLE_CLANG_TIDY": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_TIDY": "OFF"
       }
     },
     {
@@ -57,7 +62,8 @@
         "CXX_ENABLE_CCACHE": "ON",
         "CXX_ENABLE_SANITIZERS": "OFF",
         "CXX_USE_LLD": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_IWYU": "ON",
+        "CXX_ENABLE_INCLUDE_CLEANER": "ON"
       }
     },
     {
@@ -71,8 +77,7 @@
         "CXX_ENABLE_SANITIZERS": "OFF",
         "CXX_ALLOCATOR": "system",
         "CXX_ENABLE_CLANG_TIDY": "OFF",
-        "CXX_ENABLE_CLANG_FORMAT": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_FORMAT": "OFF"
       }
     },
     {
@@ -83,8 +88,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_ENABLE_COVERAGE": "ON",
-        "CXX_ENABLE_SANITIZERS": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_SANITIZERS": "OFF"
       }
     },
     {
@@ -96,8 +100,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_ENABLE_IWYU": "ON",
         "CXX_ENABLE_INCLUDE_CLEANER": "ON",
-        "CXX_ENABLE_CLANG_TIDY": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_TIDY": "ON"
       }
     },
     {
@@ -109,8 +112,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_SAFETY_LINT": "ON",
         "CXX_ENABLE_CLANG_TIDY": "ON",
-        "CXX_ENABLE_SANITIZERS": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_SANITIZERS": "OFF"
       }
     },
     {
@@ -120,50 +122,69 @@
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "CXX_ENABLE_DOCS": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
-      }
-    },
-    {
-      "name": "gcc",
-      "displayName": "Homebrew g++",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "CXX_PREFERRED_COMPILER": "g++",
-        "CXX_ENABLE_CCACHE": "ON",
-        "CXX_ENABLE_CLANG_TIDY": "OFF"
+        "CXX_ENABLE_DOCS": "ON"
       }
     }
   ],
   "buildPresets": [
-    { "name": "default", "configurePreset": "default" },
-    { "name": "debug", "configurePreset": "debug" },
-    { "name": "tsan", "configurePreset": "tsan" },
-    { "name": "release", "configurePreset": "release" },
-    { "name": "fuzz", "configurePreset": "fuzz" },
-    { "name": "coverage", "configurePreset": "coverage" },
-    { "name": "iwyu", "configurePreset": "iwyu" },
-    { "name": "safety-lint", "configurePreset": "safety-lint" },
-    { "name": "docs", "configurePreset": "docs" },
-    { "name": "gcc", "configurePreset": "gcc" }
+    {
+      "name": "default",
+      "configurePreset": "default"
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug"
+    },
+    {
+      "name": "tsan",
+      "configurePreset": "tsan"
+    },
+    {
+      "name": "release",
+      "configurePreset": "release"
+    },
+    {
+      "name": "fuzz",
+      "configurePreset": "fuzz"
+    },
+    {
+      "name": "coverage",
+      "configurePreset": "coverage"
+    },
+    {
+      "name": "iwyu",
+      "configurePreset": "iwyu"
+    },
+    {
+      "name": "safety-lint",
+      "configurePreset": "safety-lint"
+    },
+    {
+      "name": "docs",
+      "configurePreset": "docs"
+    }
   ],
   "testPresets": [
     {
       "name": "default",
       "configurePreset": "default",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "debug",
       "configurePreset": "debug",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     },
     {
       "name": "tsan",
       "configurePreset": "tsan",
-      "output": { "outputOnFailure": true }
+      "output": {
+        "outputOnFailure": true
+      }
     }
   ]
 }

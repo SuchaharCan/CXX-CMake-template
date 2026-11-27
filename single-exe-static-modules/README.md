@@ -142,6 +142,7 @@ nlohmann-json / asio / eigen / sqlite_orm / opencv / gtest，`just conan` 一次
 | 测试 | TSan | ⚠️ | `tsan` preset；Apple Silicon 不可用，见下方约束 |
 | 测试 | 烟测矩阵 | ✅ | smoke / real-data-smoke / install-layout / applescript / package-first-run |
 | 文档 | Doxygen + doxygen-awesome-css | ✅ | `92_opt_docs.cmake`，`just docs` |
+| 文档 | graphviz 模块依赖流程图 | ✅ | `docs/graphviz/architecture.dot`，`just graph` / `just docs` |
 | 文档 | clang-doc（LLVM） | ✅ | `docs-clangdoc`，读 compile_commands |
 | 文档 | Sphinx + Breathe + Exhale | ⚙️ | `just docs-sphinx`，Doxygen XML → 现代文档站 |
 | 文档 | 设计 / 接口文档 | ✅ | `docs/DESIGN_DOC.md`、`docs/BUSINESS_API.md`、`debug.md` |
@@ -154,6 +155,24 @@ nlohmann-json / asio / eigen / sqlite_orm / opencv / gtest，`just conan` 一次
 | 协作 | GitHub Actions CI 矩阵 | ✅ | `template-matrix.yml` + `docs-pages.yml` + `codeql.yml` |
 | 协作 | pre-commit + reviewdog / Danger | 🔧 | 提交前门禁与 PR 自动贴评论 |
 | 协作 | Dependabot / Renovate | 🔧 | 依赖自动更新 |
+
+### graphviz 使用位置与验证
+
+graphviz（dot）在本模板中有两处使用，均可独立验证：
+
+1. **模块依赖流程图**：`docs/graphviz/architecture.dot` 描述
+   `main → WorkflowUI → TaskManager/ReminderSync/ProjectSync → InterfaceLog → bq.log`
+   以及独立模块 AlgorithmsStudy 的依赖走向。执行 `just graph`（或 `just docs`，
+   其聚合目标 `docs` 已包含 `docs-graphviz`）后，在
+   `build/docs/graphviz/` 得到 `architecture.svg` 与 `architecture.png`。
+   验证：修改 `.dot` 任一节点文字后重跑 `just graph`，图像应同步变化。
+2. **Doxygen 调用/被调用关系图**：`docs/Doxyfile.in` 已开启
+   `HAVE_DOT=YES` + `CALL_GRAPH/CALLER_GRAPH`（依赖检测阶段强制 graphviz）。
+   执行 `just docs` 或 `just uml`，打开
+   `build/docs/doxygen/<version>/html/index.html`，任一函数页面末尾可见
+   「call graph / caller graph」SVG 图。验证：点开任意类/函数页面，应看到
+   dot 渲染的调用关系图，且 `build/docs/Doxyfile` 中 `DOT_PATH` 指向 Homebrew
+   的 dot 所在目录（`/opt/homebrew/bin`）。
 
 关于 clang-tidy / IWYU 的模块限制：本项目是纯 C++26 模块工程，所有目标都标记为
 `CXX_MODULE_TARGET`。clang-tidy 与 IWYU 目前无法解析模块接口（`.cppm` / `@modmap`），
@@ -177,7 +196,7 @@ nlohmann-json / asio / eigen / sqlite_orm / opencv / gtest，`just conan` 一次
 | mold | 不支持 macOS | lld（`CXX_USE_LLD=ON`） |
 | MemorySanitizer | Clang MSan 不支持 macOS | ASan + UBSan |
 | ThreadSanitizer | Apple Silicon 无可用运行时 | ASan + 并发单元测试 + 代码审查；`tsan` preset 保留给 Intel Mac / Linux |
-| GCC 工具链 | 模板强制 clang++ + libc++ | gprof / gcov / `-fanalyzer` 不适用，用 llvm-cov / lld |
+| GCC 工具链 | 已整体移除（禁 GCC/g++ 与 Apple clang） | 统一 Homebrew LLVM clang++ + libc++，用 llvm-cov / lld |
 | OSS-Fuzz 云端 | 容器 / Linux 环境 | 本地 libFuzzer（`fuzz` preset）已覆盖 |
 
 在 arm64 上可直接补充、且与现有体系契合的方向：

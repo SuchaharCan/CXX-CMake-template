@@ -18,7 +18,7 @@ include_guard(GLOBAL)
 # flag → 中文作用说明（阶段 3 Performing Test 使用）
 set(_CXX_FLAG_HELP_Wall "启用大量常见问题警告")
 set(_CXX_FLAG_HELP_Wextra "启用额外常见警告")
-set(_CXX_FLAG_HELP_Weffc__ "Effective C++ 风格建议（多见于 GCC）")
+set(_CXX_FLAG_HELP_Weffc__ "Effective C++ 风格建议（Clang 亦支持）")
 set(_CXX_FLAG_HELP_Wpedantic "按 ISO 标准严格检查（非标准扩展告警）")
 set(_CXX_FLAG_HELP_Werror_uninitialized "使用未初始化变量时视为错误")
 set(_CXX_FLAG_HELP_Werror_return_type "有返回值函数缺少 return 时视为错误")
@@ -39,10 +39,6 @@ set(_CXX_FLAG_HELP_Wshadow "变量遮蔽告警")
 set(_CXX_FLAG_HELP_Wunused "未使用实体告警")
 set(_CXX_FLAG_HELP_Wimplicit_fallthrough "switch 隐含 fallthrough 告警")
 set(_CXX_FLAG_HELP_Wnull_dereference "空指针解引用倾向告警")
-set(_CXX_FLAG_HELP_Wduplicated_cond "重复条件告警（GCC）")
-set(_CXX_FLAG_HELP_Wduplicated_branches "重复分支告警（GCC）")
-set(_CXX_FLAG_HELP_Wlogical_op "可疑逻辑运算告警（GCC）")
-set(_CXX_FLAG_HELP_Wrestrict "restrict 别名违规告警（GCC）")
 set(_CXX_FLAG_HELP_Wformat_security "格式串安全告警（Clang）")
 set(_CXX_FLAG_HELP_Wstack_protector "建议栈保护相关告警（Clang）")
 set(_CXX_FLAG_HELP_Wvla "变长数组告警（Clang）")
@@ -175,16 +171,7 @@ function(cxx_apply_warnings target)
       -Wnull-dereference
   )
 
-  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    list(APPEND _candidates
-        -Wduplicated-cond
-        -Wduplicated-branches
-        -Wlogical-op
-        -Wrestrict
-    )
-  endif()
-
-  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|AppleClang")
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     list(APPEND _candidates
         -Wformat-security
         -Wstack-protector
@@ -229,10 +216,6 @@ endfunction()
 # -----------------------------------------------------------------------------
 function(cxx_apply_clang_tidy target)
   if(NOT TARGET ${target})
-    return()
-  endif()
-  if(CXX_USING_GCC)
-    cxx_msg(gray "clang-tidy skipped for ${target}（GCC 工具链不使用 clang-tidy）")
     return()
   endif()
   get_property(_is_module_tu TARGET ${target} PROPERTY CXX_MODULE_TARGET)
@@ -379,7 +362,7 @@ function(cxx_register_lint_targets)
     cxx_msg(warning "syntax-check not registered (clang-format or config missing)")
   endif()
 
-  if(NOT CXX_USING_GCC AND CXX_ENABLE_CLANG_TIDY AND _CXX_CLANG_TIDY
+  if(CXX_ENABLE_CLANG_TIDY AND _CXX_CLANG_TIDY
      AND _tidy_srcs AND EXISTS "${_clang_tidy_cfg}")
     cxx_build_log_echo_commands(_tidy_echo "tidy-check (clang-tidy)")
     add_custom_target(tidy-check
@@ -391,7 +374,7 @@ function(cxx_register_lint_targets)
       COMMENT ""
       VERBATIM)
     cxx_msg(grass "tidy-check target registered")
-  elseif(NOT CXX_USING_GCC AND CXX_ENABLE_CLANG_TIDY)
+  elseif(CXX_ENABLE_CLANG_TIDY)
     cxx_msg(warning "tidy-check not registered (clang-tidy or config missing)")
   endif()
 endfunction()

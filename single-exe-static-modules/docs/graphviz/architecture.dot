@@ -1,0 +1,29 @@
+// Omni-Stacks（single-exe-static-modules）模块依赖流程图
+// 由 graphviz dot 渲染：just graph / just docs（输出 build/docs/graphviz/）
+digraph OmniStacksModules {
+  rankdir = TB;
+  bgcolor = "white";
+  node [shape=box, style="rounded,filled", fillcolor="#e8f0fe", fontname="Helvetica"];
+  edge [color="#5f6b7a", arrowsize=0.8];
+
+  main   [label="main.cpp\n（入口：import std + 全部业务模块）", fillcolor="#d9ead3"];
+  ui     [label="WorkflowUI\n工作流界面（聚合层）"];
+  tm     [label="TaskManager\n任务管理"];
+  rs     [label="ReminderSync\n提醒同步"];
+  ps     [label="ProjectSync\n工程同步"];
+  as     [label="AlgorithmsStudy\n算法学习（独立模块）"];
+  log    [label="InterfaceLog\n接口日志（基础层，唯一依赖 bqlog）", fillcolor="#fdebd0"];
+  bq     [label="bq.log\n（第三方日志库）", shape=ellipse, fillcolor="#e8f8f5"];
+
+  main -> ui;
+  main -> as;
+  main -> log;
+  ui -> tm;
+  ui -> rs;
+  ui -> ps;
+  ui -> log;
+  tm -> log;
+  rs -> log;
+  ps -> log;
+  log -> bq;
+}

@@ -6,8 +6,7 @@
 #   bash ci/run-local-ci.sh --all              # 明确运行全量矩阵
 #   bash ci/run-local-ci.sh --changed [BASE]   # 只构建 BASE..HEAD 影响的模板
 # 行为：
-#   - macOS：检查 Homebrew 依赖（不安装）
-#   - Linux：检查命令与版本；若存在 .deps-libcxx 则用于 modules
+#   - macOS：检查 Homebrew 依赖（不安装）；CI-Linux 配置已移除
 #   - CI_FRESH_BUILD=1，并启用 ccache，与 workflow 保持一致
 #   - --changed 默认只执行 build；可用 CI_CHANGED_RECIPES 覆盖
 #   - 全量模式可通过 CI_JUST_RECIPES 覆盖命令集合
@@ -78,24 +77,8 @@ fi
 if [ "$OS_NAME" = "Darwin" ]; then
   CI_DEPS_CHECK_ONLY=1 bash "${ROOT}/ci/install-deps-macos.sh"
   export CLANG_FORMAT="/opt/homebrew/opt/llvm/bin/clang-format"
-elif [ "$OS_NAME" = "Linux" ]; then
-  for tool in cmake ninja just clang++ g++; do
-    command -v "$tool" >/dev/null 2>&1 || {
-      echo "error: missing ${tool}（先运行 ci/install-deps-ubuntu.sh）" >&2
-      exit 1
-    }
-  done
-  export CLANG_FORMAT="${CLANG_FORMAT:-/usr/local/bin/clang-format}"
-  if [ -d "${ROOT}/.deps-libcxx" ]; then
-    export CXX_LIBCXX_DEPS_PREFIX="${ROOT}/.deps-libcxx"
-  elif [ "${CI_LOCAL_BUILD_DEPS:-0}" = "1" ]; then
-    bash "${ROOT}/ci/install-libcxx-deps.sh"
-    export CXX_LIBCXX_DEPS_PREFIX="${ROOT}/.deps-libcxx"
-  else
-    echo "warn: .deps-libcxx 不存在；modules 可能需要 CI_LOCAL_BUILD_DEPS=1"
-  fi
 else
-  echo "error: unsupported OS ${OS_NAME}" >&2
+  echo "error: CI-Linux 配置已移除；本地 CI 仅支持 macOS（当前 OS=${OS_NAME}）" >&2
   exit 1
 fi
 

@@ -6,10 +6,10 @@
 
 | 文件 | 分层 | 职责 | 上游 |
 |------|------|------|------|
-| `00_core_compiler.cmake` | core 必选 | 编译器/工具链发现（clang/gcc）、opt 软链自愈、libc++ runtime | 无（独立） |
+| `00_core_compiler.cmake` | core 必选 | 编译器/工具链发现（Homebrew LLVM clang + libc++，Apple/Linux）、opt 软链自愈 | 无（独立） |
 | `00_core_color.cmake` | core 必选 | 调色板解析 + cxx_msg + cxx_sep/cxx_banner 分隔符 | 无（独立，读 cxx.palette） |
 | `00_core_log.cmake` | core 必选 | log/ 文件日志（CXX_LOG_DIR / cxx_flog / 裁剪） | 无（独立） |
-| `00_core_deps.cmake` | core 必选 | cmake/ninja/llvm/gcc/spdlog/fmt/bqlog 检测与最小版本；bqlog 三模式接入 | compiler + color + log |
+| `00_core_deps.cmake` | core 必选 | cmake/ninja/llvm/spdlog/fmt/bqlog/doxygen/graphviz 检测与最小版本；bqlog 三模式接入 | compiler + color + log |
 | `00_core_buildlog.cmake` | core 必选 | build tee + grc 着色管道 + 长命令换行 | color + log |
 | `00_core_profile.cmake` | core 必选 | Debug/Release 编译画像 | 无（独立） |
 | `00_core_lint.cmake` | core 必选 | 警告探测 + clang-tidy + clang-format + tidy 配置解析 | compiler + color + buildlog |
@@ -30,7 +30,7 @@
 
 | 关心点 | 文件 |
 |--------|------|
-| 编译器选择、LLVM/GCC 路径 | `00_core_compiler.cmake` |
+| 编译器选择、Homebrew LLVM 路径 | `00_core_compiler.cmake` |
 | 颜色 / 分隔符 / 横幅 | `00_core_color.cmake` + `cxx.palette` |
 | 构建输出着色规则 | `00_core_buildlog.cmake` + `cxx.palette`（生成 build/cxx_grc.conf） |
 | 依赖检测、bqlog/spdlog 接入 | `00_core_deps.cmake` |

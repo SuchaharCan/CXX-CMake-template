@@ -1,11 +1,12 @@
 # =============================================================================
-# 92_opt_docs.cmake — 可选文档（clang-doc 与 Doxygen 双后端，可同时启用）
+# 92_opt_docs.cmake — 可选文档（Doxygen + graphviz 为主，clang-doc 双后端可同时启用）
 # 分层: opt（可选，手动开启）
 # 独立: 是
 # 下游: 10_core_setup.cmake（自注册 finish 钩子 cxx_register_docs_targets）
 # 启用: cmake .. -DCXX_ENABLE_DOCS=ON
 #       [-DCXX_DOC_CLANGDOC=OFF] [-DCXX_DOC_DOXYGEN=OFF]
-# 目标: docs（聚合）| docs-clangdoc（LLVM clang-doc）| docs-doxygen
+# 目标: docs（聚合）| docs-clangdoc（LLVM clang-doc）| docs-doxygen（含 graphviz 调用图）
+# 依赖: doxygen 与 graphviz(dot) 在 00_core_deps.cmake 依赖检测阶段为必选（排 bqlog 后）
 # =============================================================================
 
 include_guard(GLOBAL)
@@ -93,17 +94,21 @@ function(cxx_register_docs_targets)
     endif()
   endif()
 
-  # ---- Doxygen（docs/Doxyfile.in）----
+  # ---- Doxygen + graphviz(dot)（docs/Doxyfile.in；doxygen/dot 已在依赖检测中强制）----
   if(CXX_DOC_DOXYGEN)
-    find_package(Doxygen QUIET)
-    if(NOT DOXYGEN_FOUND)
-      find_program(DOXYGEN_EXECUTABLE NAMES doxygen)
-    endif()
+    find_package(Doxygen QUIET)   # 复用依赖检测阶段的缓存结果，本函数作用域内重新展开变量
     set(_doxy_in "${CMAKE_SOURCE_DIR}/docs/Doxyfile.in")
     set(_doxy_out "${CMAKE_BINARY_DIR}/docs/Doxyfile")
     set(_doxy_html "${CMAKE_BINARY_DIR}/docs/doxygen/${CXX_DOC_VERSION}/html")
     if(DOXYGEN_EXECUTABLE AND EXISTS "${_doxy_in}")
       file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/docs")
+      # Doxyfile 的 DOT_PATH 需要 dot 所在目录（依赖检测已保证 graphviz 存在）
+      if(CXX_DOT_PATH)
+        get_filename_component(DOXYGEN_DOT_PATH "${CXX_DOT_PATH}" DIRECTORY)
+      else()
+        find_program(DOXYGEN_DOT_PATH dot)
+        get_filename_component(DOXYGEN_DOT_PATH "${DOXYGEN_DOT_PATH}" DIRECTORY)
+      endif()
       configure_file("${_doxy_in}" "${_doxy_out}" @ONLY)
       add_custom_target(docs-doxygen
         COMMAND "${CMAKE_COMMAND}" -E remove_directory
@@ -115,9 +120,29 @@ function(cxx_register_docs_targets)
         COMMENT "Doxygen → ${_doxy_html}"
         VERBATIM)
       list(APPEND _docs_deps docs-doxygen)
-      cxx_msg(grass "docs-doxygen target (Doxygen)")
+      cxx_msg(grass "docs-doxygen target (Doxygen + graphviz dot)")
     else()
-      cxx_msg(yellow "Doxygen skipped (brew install doxygen; need docs/Doxyfile.in)")
+      cxx_msg(yellow "Doxygen skipped (need docs/Doxyfile.in)")
+    endif()
+
+    # ---- graphviz 模块依赖流程图（docs/graphviz/architecture.dot）----
+    set(_graphviz_in "${CMAKE_SOURCE_DIR}/docs/graphviz/architecture.dot")
+    if(CXX_DOT_PATH AND EXISTS "${_graphviz_in}")
+      add_custom_target(docs-graphviz
+        COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${CMAKE_BINARY_DIR}/docs/graphviz"
+        COMMAND "${CXX_DOT_PATH}" -Tsvg
+          -o "${CMAKE_BINARY_DIR}/docs/graphviz/architecture.svg"
+          "${_graphviz_in}"
+        COMMAND "${CXX_DOT_PATH}" -Tpng
+          -o "${CMAKE_BINARY_DIR}/docs/graphviz/architecture.png"
+          "${_graphviz_in}"
+        COMMENT "graphviz dot → architecture.svg/png"
+        VERBATIM)
+      list(APPEND _docs_deps docs-graphviz)
+      cxx_msg(grass "docs-graphviz target (module architecture flowchart)")
+    else()
+      cxx_msg(yellow "docs-graphviz skipped (need graphviz dot + docs/graphviz/architecture.dot)")
     endif()
   endif()
 

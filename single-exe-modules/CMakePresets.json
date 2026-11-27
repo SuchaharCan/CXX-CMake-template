@@ -13,8 +13,7 @@
         "CXX_ENABLE_SANITIZERS": "OFF",
         "CXX_ENABLE_GTEST": "ON",
         "CXX_ENABLE_CLANG_TIDY": "ON",
-        "CXX_ENABLE_CLANG_FORMAT": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_FORMAT": "ON"
       }
     },
     {
@@ -29,8 +28,7 @@
         "CXX_ENABLE_SANITIZERS": "ON",
         "CXX_SANITIZER": "address,undefined",
         "CXX_ALLOCATOR": "system",
-        "CXX_ENABLE_GTEST": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_GTEST": "ON"
       }
     },
     {
@@ -43,8 +41,7 @@
         "CXX_ENABLE_SANITIZERS": "ON",
         "CXX_SANITIZER": "thread",
         "CXX_ALLOCATOR": "system",
-        "CXX_ENABLE_CLANG_TIDY": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_TIDY": "OFF"
       }
     },
     {
@@ -56,8 +53,7 @@
         "CMAKE_BUILD_TYPE": "Release",
         "CXX_ENABLE_CCACHE": "ON",
         "CXX_ENABLE_SANITIZERS": "OFF",
-        "CXX_USE_LLD": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_USE_LLD": "ON"
       }
     },
     {
@@ -71,8 +67,7 @@
         "CXX_ENABLE_SANITIZERS": "OFF",
         "CXX_ALLOCATOR": "system",
         "CXX_ENABLE_CLANG_TIDY": "OFF",
-        "CXX_ENABLE_CLANG_FORMAT": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_FORMAT": "OFF"
       }
     },
     {
@@ -83,8 +78,7 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_ENABLE_COVERAGE": "ON",
-        "CXX_ENABLE_SANITIZERS": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_SANITIZERS": "OFF"
       }
     },
     {
@@ -96,8 +90,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_ENABLE_IWYU": "ON",
         "CXX_ENABLE_INCLUDE_CLEANER": "ON",
-        "CXX_ENABLE_CLANG_TIDY": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_CLANG_TIDY": "ON"
       }
     },
     {
@@ -109,8 +102,7 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "CXX_SAFETY_LINT": "ON",
         "CXX_ENABLE_CLANG_TIDY": "ON",
-        "CXX_ENABLE_SANITIZERS": "OFF",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_SANITIZERS": "OFF"
       }
     },
     {
@@ -120,8 +112,7 @@
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
-        "CXX_ENABLE_DOCS": "ON",
-        "CXX_PREFERRED_COMPILER": "clang++"
+        "CXX_ENABLE_DOCS": "ON"
       }
     }
   ],

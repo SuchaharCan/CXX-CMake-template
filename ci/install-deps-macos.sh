@@ -2,7 +2,9 @@
 # =============================================================================
 # ci/install-deps-macos.sh — GitHub macOS runner / 自建 macOS 27 依赖安装
 # 用途：Homebrew 补齐 cmake≥4.5.0 / clang++≥23.1 / ninja / just / grc
-#       / spdlog / fmt / googletest / google-benchmark / doxygen / ccache / bqlog
+#       / spdlog / fmt / googletest / google-benchmark / doxygen / graphviz / ccache / bqlog
+#       / include-what-you-use / clang-build-analyzer
+# 工具链约束：仅 Homebrew LLVM clang + libc++；CI-Linux 配置已移除。
 # 模式：默认缺失则 brew install；版本不足则 brew upgrade；
 #       CI_DEPS_CHECK_ONLY=1 只检查不安装。
 # 环境：macOS 26/27（arm64），已装 Homebrew + Xcode Command Line Tools。
@@ -26,7 +28,7 @@ fi
 
 export HOMEBREW_NO_AUTO_UPDATE=1
 
-FORMULAE="cmake ninja just grc ccache spdlog fmt googletest google-benchmark doxygen graphviz llvm"
+FORMULAE="cmake ninja just grc ccache spdlog fmt googletest google-benchmark doxygen graphviz llvm include-what-you-use clang-build-analyzer"
 
 missing=()
 for f in $FORMULAE; do
@@ -132,7 +134,7 @@ ninja --version | sed 's/^/ninja /'
 
 # ---- 让 clang 工具链命令在 PATH 中可用（Homebrew llvm 是 keg-only）----
 if [ "$CHECK_ONLY" != "1" ]; then
-  for tool in clang-format clang-tidy clang-doc clang-scan-deps; do
+  for tool in clang-format clang-tidy clang-doc clang-scan-deps clangd; do
     if [ -x "/opt/homebrew/opt/llvm/bin/${tool}" ]; then
       ln -sf "/opt/homebrew/opt/llvm/bin/${tool}" "/usr/local/bin/${tool}" 2>/dev/null \
         || sudo -n ln -sf "/opt/homebrew/opt/llvm/bin/${tool}" "/usr/local/bin/${tool}" 2>/dev/null \

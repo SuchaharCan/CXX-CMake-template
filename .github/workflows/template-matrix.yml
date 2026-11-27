@@ -5,7 +5,8 @@
 #   - push / pull_request：只对变更模板执行 just build
 #   - ci/*.sh 或 workflow 变更：构建全部模板（共享基础设施回归）
 #   - workflow_dispatch：全部模板 + 完整 recipe 矩阵
-# 任务：Linux(ubuntu-24.04) + macOS(macos-26 arm64，GitHub 最新托管镜像)
+# 任务：仅 macOS(macos-26 arm64，GitHub 最新托管镜像)；Linux CI 配置已移除
+# 工具链约束：Apple/Linux + LLVM/Clang + libc++（Homebrew llvm；禁 GCC 与 Apple clang）
 # =============================================================================
 name: Template Matrix CI
 
@@ -86,72 +87,6 @@ jobs:
             echo "- 模板：\`${one_line_templates:-无}\`"
             echo "- Recipes：\`${recipes}\`"
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Clean job workspace
-        if: always()
-        shell: bash
-        run: bash ci/cleanup-job-workspace.sh
-
-  linux:
-    name: Linux / ubuntu-24.04
-    # 暂时禁用 Linux-Ubuntu 编译流水；恢复时把 if 改为
-    # needs.detect.outputs.has_templates == 'true'
-    needs: detect
-    if: false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      CI_FRESH_BUILD: "1"
-      CI_TEMPLATES: ${{ needs.detect.outputs.templates }}
-      CI_JUST_RECIPES: ${{ needs.detect.outputs.recipes }}
-      CLANG_FORMAT: /usr/local/bin/clang-format
-      # runner.temp 不可用于 Job 级 env；libc++ 前缀在相关 step 中设置
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install dependencies
-        run: bash ci/install-deps-ubuntu.sh
-
-      - name: Restore ccache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ccache
-          key: ccache-linux-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            ccache-linux-
-
-      - name: Cache libc++ dependencies
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/deps-libcxx
-          key: libcxx-deps-linux-${{ hashFiles('ci/install-libcxx-deps.sh') }}
-
-      - name: Build libc++ dependencies (modules)
-        env:
-          CXX_LIBCXX_DEPS_PREFIX: ${{ runner.temp }}/deps-libcxx
-        run: bash ci/install-libcxx-deps.sh
-
-      - name: Run template matrix
-        shell: bash
-        env:
-          CXX_LIBCXX_DEPS_PREFIX: ${{ runner.temp }}/deps-libcxx
-        run: |
-          set -o pipefail
-          bash ci/run-template-matrix.sh 2>&1 | tee ci-matrix-linux.log
-
-      - name: Upload logs
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ci-matrix-linux
-          path: |
-            ci-matrix-linux.log
-            .ci-logs/**
-            */log/cmake_build.log
-            */log/cmake_configure.log
-          if-no-files-found: ignore
-          retention-days: 7
 
       - name: Clean job workspace
         if: always()
