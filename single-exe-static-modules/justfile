@@ -68,7 +68,6 @@ doctor:
     @echo "doxygen:      $(command -v doxygen >/dev/null 2>&1 && doxygen --version || echo missing)"
     @echo "conan:        $(command -v conan >/dev/null 2>&1 && conan --version | sed 's/Conan version //' || echo missing)"
     @echo "sonar:        $(command -v sonar >/dev/null 2>&1 && sonar --version || echo missing)"
-    @echo "codeql:       $(command -v codeql >/dev/null 2>&1 && codeql --version || echo missing)"
     @echo "strip: $(command -v {{llvm_strip}})"
     @test -x /usr/bin/osascript && echo "osascript: ok"
 
@@ -212,17 +211,6 @@ docs-sphinx:
 sonar:
     @command -v sonar >/dev/null 2>&1 || { echo "missing sonar — brew install --cask sonarqube-cli"; exit 1; }
     @sonar analyze --force
-
-# CodeQL 静态分析（注意：CodeQL C++ 提取器不支持 C++20/26 模块工程）
-codeql:
-    @command -v codeql >/dev/null 2>&1 || { echo "missing codeql — brew install codeql"; exit 1; }
-    @if find modules src tests -name '*.cppm' -print -quit 2>/dev/null | grep -q .; then \
-        echo "CodeQL 的 C++ 提取器暂不支持 C++20/26 模块（.cppm / import std）。"; \
-        echo "本项目是纯模块工程，请改用 just sonar（本地）或 clang-tidy / scan-build。"; \
-        exit 1; \
-      fi
-    @CCACHE_DISABLE=1 codeql database create build/codeql-db --language=cpp --overwrite --command="cmake --build {{builddir}} --clean-first -j{{jobs}}"
-    @codeql database analyze build/codeql-db --download --format=sarif-latest --output=build/codeql-results.sarif codeql/cpp-queries
 
 # 本地 CI 复现（功能等价于原模板 workflow 矩阵入口）
 local-ci: fmt

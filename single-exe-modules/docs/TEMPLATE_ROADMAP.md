@@ -25,7 +25,7 @@
 | 静态分析 | ✅ | clang-tidy（编译期挂载 + tidy-check） |
 | Include 卫生 | ✅ | IWYU / clang include-cleaner（可选） |
 | 补充独立检查器 | 🔜 | cppcheck（跨编译器语义检查） |
-| CI 级安全扫描 | ⭐ | CodeQL / Semgrep / SonarQube |
+| CI 级安全扫描 | ⭐ | Semgrep / SonarQube（CodeQL 已移出 CI 配置） |
 | 复杂度阈值 | ⭐ | 圈复杂度 / 认知复杂度（lizard 等） |
 | 提交规范 | 🔜 | Conventional Commits + commitlint |
 | 本地钩子 | 🔜 | pre-commit（历史曾内置，按需恢复） |

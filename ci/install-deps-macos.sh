@@ -177,8 +177,8 @@ for conanfile in single-exe-*/conanfile.txt; do
     -r conancenter --build=missing)
 done
 
-# ---- 可选 cask：SonarQube CLI / CodeQL（缺失则尝试安装，不阻断 CI）----
-for cask in sonarqube-cli codeql; do
+# ---- 可选 cask：SonarQube CLI（缺失则尝试安装，不阻断 CI）----
+for cask in sonarqube-cli; do
   if ! brew list --cask --versions "$cask" >/dev/null 2>&1; then
     if [ "$CHECK_ONLY" = "1" ]; then
       echo "warn: missing cask ${cask}"

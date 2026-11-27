@@ -372,6 +372,8 @@ just build-clang      # 显式 clang++ + libc++
     命中数 × .ninja_log 平均单 TU 编译时长）。static-modules 新增 graphviz 模块依赖
     流程图（docs/graphviz/architecture.dot），just graph / just docs 渲染 SVG/PNG，
     Doxygen 的调用图仍由 dot 驱动。
+    CI 移除 CodeQL C++ 分析：删除 `codeql.yml` workflow、依赖脚本中的 codeql cask
+    安装与 static-modules 的 `just codeql` recipe，相关文档同步更新。
 
 * 2026-11-15  
     > std 模块机制：移除了手工定位/复制 std.cppm 的 cxx_enable_std_module 与 cxx_std_module 目标，改为 CMake 4.5 原生 import std——CMP0155 NEW 下 target_compile_features(cxx_std_20+) 自动启用 CXX_SCAN_FOR_MODULES，

@@ -99,7 +99,7 @@ just smoke
 - `debug`（Debug 构建 + Algorithms_Study 学习模块）
 - `install-layout-test`
 - `docs`、`docs-sphinx`、`uml`、`local-ci`
-- `sonar`、`codeql`
+- `sonar`
 - `package`、`install`、`verify-install`、`verify-data`
 - `env`、`doctor`、`ccache-stats`、`clean`
 
@@ -130,7 +130,7 @@ nlohmann-json / asio / eigen / sqlite_orm / opencv / gtest，`just conan` 一次
 | 质量 | IWYU | ✅ | `94_opt_iwyu.cmake`，本次改为默认开启，仅覆盖非模块 TU |
 | 质量 | include-cleaner | ⚙️ | `94_opt_include_cleaner.cmake`，`iwyu` preset 开启 |
 | 质量 | cppcheck | 🔧 | 与 clang-tidy 互补的第二静态分析器 |
-| 质量 | SonarQube CLI / CodeQL | ✅ | `just sonar` / `just codeql`；CI 已接入 |
+| 质量 | SonarQube CLI | ✅ | `just sonar` |
 | 测试 | GoogleTest | ✅ | `90_opt_gtest.cmake`，`just test` |
 | 测试 | CTest | ✅ | `enable_testing()`，统一跑单测 |
 | 测试 | 变异测试 | ✅ | `just mutation-test`（当前 4/4 killed） |
@@ -152,7 +152,7 @@ nlohmann-json / asio / eigen / sqlite_orm / opencv / gtest，`just conan` 一次
 | 性能 | mimalloc / jemalloc | ⚙️ | `96_opt_allocator.cmake` |
 | 性能 | ThinLTO + 符号剥离 | ✅ | `just release-binary`（-Os + ThinLTO + dead_strip） |
 | 性能 | Tracy / Instruments | 🔧 | 本机剖析补充，Tracy 近零开销 |
-| 协作 | GitHub Actions CI 矩阵 | ✅ | `template-matrix.yml` + `docs-pages.yml` + `codeql.yml` |
+| 协作 | GitHub Actions CI 矩阵 | ✅ | `template-matrix.yml` + `docs-pages.yml` |
 | 协作 | pre-commit + reviewdog / Danger | 🔧 | 提交前门禁与 PR 自动贴评论 |
 | 协作 | Dependabot / Renovate | 🔧 | 依赖自动更新 |
 
@@ -202,7 +202,9 @@ graphviz（dot）在本模板中有两处使用，均可独立验证：
 在 arm64 上可直接补充、且与现有体系契合的方向：
 
 - 依赖可复现：已由 Conan 2 承担（`conanfile.txt` 锁定 8 个依赖版本），brew 仅保留构建工具与 bqlog。
-- 远端 CI：已更新 `template-matrix.yml` / `docs-pages.yml` 并新增 `codeql.yml`；SonarQube 分析在配置 `SONAR_HOST_URL` / `SONAR_TOKEN` 后自动启用。
+- 远端 CI：`template-matrix.yml`（模板矩阵）+ `docs-pages.yml`（API 文档站）；
+  CodeQL C++ 分析已从 CI 配置中移除。SonarQube 分析在配置
+  `SONAR_HOST_URL` / `SONAR_TOKEN` 后自动启用。
 - 第二静态分析器：`brew install cppcheck`，与 clang-tidy 形成互补。
 - 提交门禁：pre-commit + `.editorconfig`，把 `just fmt` 与语法检查前置到 commit 前。
 - 性能剖析：Tracy（近零开销、可选）或系统自带 Instruments，覆盖 `just release-binary` 之外的性能回归。

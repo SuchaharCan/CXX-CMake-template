@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RECIPES="${CI_JUST_RECIPES:-build test parallel-test docs bench fuzz coverage iwyu mutation-test}"
 REQUIRED_RECIPES="${CI_REQUIRED_RECIPES-build}"
 # 非编译构建的命令在矩阵中强制跳过（分析/文档站/打包/安装/清理等）
-SKIP_RECIPES="local-ci check conan sonar codeql docs-sphinx doxygen fmt icons clean package install verify-install verify-data ccache-stats env doctor list build-analyze graph"
+SKIP_RECIPES="local-ci check conan sonar docs-sphinx doxygen fmt icons clean package install verify-install verify-data ccache-stats env doctor list build-analyze graph"
 LOGDIR="${CI_LOG_DIR:-${ROOT}/.ci-logs}"
 mkdir -p "$LOGDIR"
 
